@@ -101,38 +101,26 @@ jobs:
               os.environ.get("PATCHNOTE_REF_NAME", "manual-build"),
           )
 
-          def find_one(pattern):
-              # CLAP can be a file or a bundle directory (especially on macOS).
-              matches = [
-                  p for p in build_dir.rglob(pattern)
-                  if p.is_file() or p.is_dir()
-              ]
-              if len(matches) != 1:
-                  found = "\n".join(str(p) for p in matches) or "(none)"
-                  raise RuntimeError(
-                      f"Expected exactly one {pattern}; found {len(matches)}:\n{found}"
-                  )
-              return matches[0]
+          plugins = (
+              ("CLAP", "PatchNote.clap"),
+              ("VST3", "PatchNoteVST3.vst3"),
+          )
 
-          clap_path = find_one("PatchNote.clap")
+          def add_plugin_to_zip(archive, plugin_path):
+              if plugin_path.is_file():
+                  archive.write(plugin_path, plugin_path.name)
+                  return
 
-          # Select the distributable VST3 bundle, not similarly named
-          # intermediate build outputs.
-          if platform == "windows-x86_64":
-              vst3_path = build_dir / "Release" / "vst3" / "PatchNoteVST3.vst3"
-          else:
-              vst3_path = build_dir / "vst3" / "PatchNoteVST3.vst3"
+              # Keep the complete plugin bundle directory in the archive.
+              for item in sorted(plugin_path.rglob("*")):
+                  if item.is_file():
+                      archive.write(
+                          item,
+                          item.relative_to(plugin_path.parent).as_posix(),
+                      )
 
-          if not vst3_path.exists():
-              candidates = sorted(
-                  str(p) for p in build_dir.rglob("PatchNoteVST3.vst3")
-              )
-              raise RuntimeError(
-                  f"Expected the VST3 bundle at {vst3_path}, but it was not found.\n"
-                  "VST3 paths produced by this build:\n"
-                  + ("\n".join(candidates) or "(none)")
-              )
-
+          # Include the project's MIT license and the SDK's Apache-2.0
+          # license, NOTICE and third-party notices in every binary package.
           legal_files = {
               Path("LICENSE"): "LICENSE-PatchNote.txt",
               Path("_deps/sonore-sdk/LICENSE"): "LICENSE-Sonore-SDK.txt",
@@ -141,43 +129,41 @@ jobs:
                   "THIRD_PARTY_NOTICES-Sonore-SDK.md",
           }
 
-          missing = [str(p) for p in legal_files if not p.is_file()]
+          missing = [str(source) for source in legal_files if not source.is_file()]
           if missing:
               raise RuntimeError(
                   "Required license/notice files are missing: " + ", ".join(missing)
               )
 
-          def write_plugin(archive, plugin_path):
-              if plugin_path.is_file():
-                  archive.write(plugin_path, plugin_path.name)
-                  return
+          for format_name, bundle_name in plugins:
+              matches = [
+                  candidate
+                  for candidate in build_dir.rglob(bundle_name)
+                  if candidate.is_file() or candidate.is_dir()
+              ]
 
-              # Preserve the outer plugin bundle folder in the ZIP.
-              for item in sorted(plugin_path.rglob("*")):
-                  if item.is_file():
-                      archive.write(
-                          item,
-                          item.relative_to(plugin_path.parent).as_posix(),
-                      )
+              if len(matches) != 1:
+                  found = "\n".join(str(candidate) for candidate in matches) or "(none)"
+                  raise RuntimeError(
+                      f"Expected exactly one {bundle_name}; "
+                      f"found {len(matches)}:\n{found}"
+                  )
 
-          packages = (
-              ("CLAP", clap_path),
-              ("VST3", vst3_path),
-          )
-
-          for format_name, plugin_path in packages:
+              plugin_path = matches[0]
               zip_path = output_dir / (
                   f"PatchNote-{version}-{platform}-{format_name}.zip"
               )
+
               with zipfile.ZipFile(
-                  zip_path, "w", compression=zipfile.ZIP_DEFLATED
+                  zip_path,
+                  "w",
+                  compression=zipfile.ZIP_DEFLATED,
               ) as archive:
-                  write_plugin(archive, plugin_path)
+                  add_plugin_to_zip(archive, plugin_path)
                   for source, archive_name in legal_files.items():
                       archive.write(source, archive_name)
 
               print(f"Packaged: {zip_path}")
-              print(f"  plugin source: {plugin_path}")
 
           print("\nCreated packages:")
           for package in sorted(output_dir.glob("*.zip")):
