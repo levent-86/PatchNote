@@ -1,33 +1,78 @@
 # PatchNote
 
-**A lightweight, resizable note-taking plugin for DAW tracks.**
+**An open-source, lightweight note-taking plugin for DAW tracks.**
 
-PatchNote gives each plugin instance a simple text editor inside the DAW. Use it for lyrics, chord notes, song structure, production reminders, or anything else you want to keep beside a track.
+PatchNote gives every plugin instance its own resizable text editor inside your DAW. Keep lyrics, chord progressions, song structures, production notes, and reminders right beside the track you're working on.
 
-## Features
+![PatchNote Screenshot](./media/Screenshot.png)
 
-- Resizable editor window.
-- Monospaced text area, useful for aligning syllables, spaces, and note annotations.
-- Catppuccin **Macchiato** (dark) and **Latte** (light) themes.
-- Text is stored in the plugin's state and saved as part of the DAW project.
-- CLAP and VST3 builds on Linux.
-- Built with C++17 and the [Sonore SDK](https://github.com/SonorieAI/sonore-sdk).
+### Features
 
-> **Important:** PatchNote is registered as an instrument so it can be added to an instrument track and display its own editor. It is a note-taking utility, not a synthesizer: it intentionally produces silence and does not generate audio.
+- **Resizable editor:** Adjust the editor to fit your workspace.
+- **Monospaced text:** Keep lyrics, chords, syllables, and annotations neatly aligned.
+- **Two Catppuccin themes:** Macchiato (dark) and Latte (light).
+- **Project persistence:** Your notes are stored in the plugin state and saved with your DAW project.
+- **Two plugin formats:** CLAP and VST3.
+- **Open source:** Licensed under the MIT License.
 
-## Tested environment
+### Supported platforms
 
-- Debian 13
-- GCC / G++
-- CMake
-- CLAP and VST3 hosts on Linux
+Prebuilt releases are available for:
 
-Other Linux distributions may work, but their package names and plugin installation paths can differ.
+- Linux x86_64
+- Windows x86_64
 
-## Requirements
+Both CLAP and VST3 formats are provided.
+
+### Download
+
+Get the latest version from the [PatchNote Releases page](https://github.com/levent-86/PatchNote/releases).
+
+Download the ZIP package matching your operating system and preferred plugin format:
+
+- `CLAP` — for DAWs that support the CLAP plugin format.
+- `VST3` — for DAWs that support the VST3 plugin format.
+
+### Installation
+
+**Linux**
+
+Copy the CLAP plugin into `~/.clap/` or the VST3 bundle into `~/.vst3/`.
+
+For example, when installing from a local build:
+
+```bash
+mkdir -p "$HOME/.clap" "$HOME/.vst3"
+
+cp build/PatchNote.clap "$HOME/.clap/"
+cp -a build/vst3/PatchNoteVST3.vst3 "$HOME/.vst3/"
+```
+
+**Windows**
+
+Extract the downloaded ZIP package and copy the plugin file or bundle into the corresponding CLAP or VST3 plugin directory scanned by your DAW. Keep the `.vst3` bundle folder intact.
+
+After installation, restart your DAW or run a plugin rescan.
+
+### Using PatchNote
+
+1. Add PatchNote to an instrument track in your DAW.
+2. Open its editor and write your notes.
+3. Resize the editor to suit your workflow.
+4. Save your DAW project to keep your notes.
+
+Each PatchNote instance has its own text, so you can keep separate notes for different tracks.
+
+> **Important:** PatchNote is registered as an instrument so it can be added to an instrument track and display its editor. It is a note-taking utility, not a synthesizer. It intentionally produces silence and does not generate audio.
+
+---
+
+## For developers
+
+### Requirements
 
 - CMake 3.21 or newer.
-- A C++17 compiler (GCC on Linux).
+- A C++17 compiler (GCC on Linux or Visual Studio C++ Build Tools on Windows).
 - Git.
 - The Sonore SDK source checkout.
 - X11 development files for the native Linux editor.
@@ -45,7 +90,7 @@ sudo apt install --no-install-recommends -y \
     libx11-dev
 ```
 
-`gdb` is useful for debugging crashes, but is not needed for an ordinary Release build. `build-essential` provides the compiler and build tools.
+`gdb` is useful for debugging crashes but is not required for an ordinary Release build. `build-essential` provides the compiler and build tools.
 
 ### Visual Studio Code (optional)
 
@@ -54,7 +99,7 @@ You can use any editor. For the setup used during development, install Visual St
 - **C/C++** by Microsoft (`ms-vscode.cpptools`)
 - **CMake Tools** by Microsoft (`ms-vscode.cmake-tools`)
 
-## Get the source code
+### Get the source code
 
 Choose a workspace directory and clone the Sonore SDK:
 
@@ -66,10 +111,10 @@ git clone --depth 1 \
     https://github.com/SonorieAI/sonore-sdk.git
 ```
 
-Clone PatchNote as a separate repository next to the SDK. Replace `<GITHUB_USERNAME>` with the account or organization that hosts this repository:
+Clone PatchNote as a separate repository next to the SDK:
 
 ```bash
-git clone https://github.com/<GITHUB_USERNAME>/PatchNote.git
+git clone https://github.com/levent-86/PatchNote.git
 ```
 
 The resulting layout should look like this:
@@ -89,18 +134,7 @@ The resulting layout should look like this:
 
 The Sonore SDK is kept outside the PatchNote repository. It is used as a build dependency and is not copied into this project.
 
-## Open the project
-
-Open the PatchNote project root in Visual Studio Code:
-
-```bash
-cd "$HOME/Work/Projects/vst/PatchNote"
-code .
-```
-
-Alternatively, use **File → Open Folder** in Visual Studio Code and select the `PatchNote` directory. Open the folder containing `CMakeLists.txt`, not just the `src` directory.
-
-## Configure and build
+### Configure and build on Linux
 
 Run these commands from the PatchNote project root:
 
@@ -111,12 +145,14 @@ cmake -S . -B build \
     -DSONORE_SDK_SOURCE="$HOME/Work/Projects/vst/sonore-sdk/sdk" \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
-cmake --build build --parallel
+cmake --build build \
+    --target PatchNote PatchNoteVST3 \
+    --parallel
 ```
 
 `SONORE_SDK_SOURCE` must point to the `sdk/` directory inside your Sonore SDK checkout. Change the path if you cloned the SDK somewhere else.
 
-`SONORE_GUI=OFF` disables the SDK's WebView GUI path; PatchNote uses its own native editor.
+`SONORE_GUI=OFF` disables the SDK's WebView GUI path. PatchNote uses its own native editor.
 
 For a Debug build, replace:
 
@@ -130,7 +166,25 @@ with:
 -DCMAKE_BUILD_TYPE=Debug
 ```
 
-## Install the plugins
+### Configure and build on Windows
+
+Run these commands from the PatchNote project root in PowerShell:
+
+```powershell
+cmake -S . -B build `
+    -DSONORE_GUI=OFF `
+    "-DSONORE_SDK_SOURCE=$env:USERPROFILE\Work\Projects\vst\sonore-sdk\sdk" `
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+cmake --build build `
+    --config Release `
+    --target PatchNote PatchNoteVST3 `
+    --parallel
+```
+
+Adjust the SDK path if your checkout is in a different location.
+
+### Install locally built plugins on Linux
 
 After a successful build, the CLAP plugin and VST3 bundle are produced at:
 
@@ -139,7 +193,7 @@ build/PatchNote.clap
 build/vst3/PatchNoteVST3.vst3/
 ```
 
-Install them into the per-user plugin directories on Linux:
+Install them into the per-user plugin directories:
 
 ```bash
 mkdir -p "$HOME/.clap" "$HOME/.vst3"
@@ -148,27 +202,19 @@ cp build/PatchNote.clap "$HOME/.clap/"
 cp -a build/vst3/PatchNoteVST3.vst3 "$HOME/.vst3/"
 ```
 
-No `sudo` is required for a per-user installation. Restart your DAW or run its plugin rescan so it can discover the updated plugin.
+No `sudo` is required for a per-user installation.
 
-If the output paths differ with your CMake generator, locate the built bundles with:
+If the output paths differ with your CMake generator, locate the built plugins with:
 
 ```bash
 find build -maxdepth 4 \( -name '*.clap' -o -name '*.vst3' \) -print
 ```
 
-**Note**: Pull requests are currently not accepted. You are welcome to fork the project and adapt it to your needs.
-
-## Saving notes
-
-PatchNote stores the text in the plugin's state. When you save the DAW project, the host saves that state with the project. When you reopen the project, the text is restored for that PatchNote instance.
-
-Remember to save the DAW project after editing your notes. Each PatchNote instance has its own text, so different tracks or instances can hold different notes.
-
-## Project structure
+### Project structure
 
 ```text
 PatchNote/
-├── CMakeLists.txt       # Build configuration for the app, CLAP, and VST3 targets
+├── CMakeLists.txt       # Build configuration
 ├── LICENSE              # MIT License for PatchNote's own code
 ├── README.md            # Project documentation
 └── src/
@@ -176,8 +222,10 @@ PatchNote/
     └── plugin.cpp       # Sonore plugin, editor, themes, and state handling
 ```
 
-## License
+### License
 
-PatchNote's original source code is licensed under the **MIT License**. See [LICENSE](LICENSE) for the full text.
+PatchNote is open-source software. Its original source code is licensed under the **MIT License**. See [LICENSE](LICENSE) for the full text.
 
-PatchNote uses the Sonore SDK as a separate build dependency. The Sonore SDK is licensed under **Apache License 2.0**; its license and any applicable third-party notices remain separate from PatchNote's MIT license. See the [Sonore SDK repository](https://github.com/SonorieAI/sonore-sdk) for its license and notices.
+PatchNote uses the Sonore SDK as a separate build dependency. The Sonore SDK is licensed under **Apache License 2.0**; its license and applicable third-party notices remain separate from PatchNote's MIT license. See the [Sonore SDK repository](https://github.com/SonorieAI/sonore-sdk) for its license and notices.
+
+Pull requests are currently not accepted. You are welcome to fork the project and adapt it to your needs.
