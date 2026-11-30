@@ -16,7 +16,6 @@ jobs:
   build:
     name: Build (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
 
     strategy:
       fail-fast: false
@@ -27,9 +26,6 @@ jobs:
 
           - os: windows-2022
             platform: windows-x86_64
-
-          - os: macos-15
-            platform: macos-arm64
 
           - os: macos-15-intel
             platform: macos-x86_64
@@ -106,7 +102,11 @@ jobs:
           )
 
           def find_one(pattern):
-              matches = [p for p in build_dir.rglob(pattern) if p.is_file()]
+              # CLAP can be a file or a bundle directory (especially on macOS).
+              matches = [
+                  p for p in build_dir.rglob(pattern)
+                  if p.is_file() or p.is_dir()
+              ]
               if len(matches) != 1:
                   found = "\n".join(str(p) for p in matches) or "(none)"
                   raise RuntimeError(
@@ -114,13 +114,10 @@ jobs:
                   )
               return matches[0]
 
-          # CLAP is a single module file. The recursive search is safe here:
-          # unlike VST3, the build does not create nested bundle copies of it.
           clap_path = find_one("PatchNote.clap")
 
-          # The SDK creates multiple VST3-related intermediate/output paths.
-          # Select the actual distributable bundle in the format's output dir,
-          # not the similarly named build-root module or .bundle staging dir.
+          # Select the distributable VST3 bundle, not similarly named
+          # intermediate build outputs.
           if platform == "windows-x86_64":
               vst3_path = build_dir / "Release" / "vst3" / "PatchNoteVST3.vst3"
           else:
@@ -155,7 +152,7 @@ jobs:
                   archive.write(plugin_path, plugin_path.name)
                   return
 
-              # Preserve the outer .vst3 bundle folder in the ZIP.
+              # Preserve the outer plugin bundle folder in the ZIP.
               for item in sorted(plugin_path.rglob("*")):
                   if item.is_file():
                       archive.write(
