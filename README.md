@@ -8,12 +8,25 @@ PatchNote gives every plugin instance its own resizable text editor inside your 
 
 ### Features
 
+- **Two plugin variants:** PatchNote Instrument and PatchNote FX.
 - **Resizable editor:** Adjust the editor to fit your workspace.
 - **Monospaced text:** Keep lyrics, chords, syllables, and annotations neatly aligned.
 - **Two Catppuccin themes:** Macchiato (dark) and Latte (light).
 - **Project persistence:** Your notes are stored in the plugin state and saved with your DAW project.
 - **Two plugin formats:** CLAP and VST3.
 - **Open source:** Licensed under the MIT License.
+
+### Plugin variants
+
+**PatchNote Instrument**
+
+Add PatchNote to an instrument track when you want a dedicated place for notes. It intentionally produces silence and does not generate audio.
+
+**PatchNote FX**
+
+Add PatchNote FX directly to an audio track, such as a vocal or drum track. It works as a pass-through audio effect: the incoming audio remains unchanged while you can write notes specific to that track.
+
+Both variants share the same editor, themes, and note-taking functionality.
 
 ### Supported platforms
 
@@ -22,7 +35,7 @@ Prebuilt releases are available for:
 - Linux x86_64
 - Windows x86_64
 
-Both CLAP and VST3 formats are provided.
+Both CLAP and VST3 formats are provided. Each package includes both PatchNote Instrument and PatchNote FX.
 
 ### Download
 
@@ -33,11 +46,13 @@ Download the ZIP package matching your operating system and preferred plugin for
 - `CLAP` — for DAWs that support the CLAP plugin format.
 - `VST3` — for DAWs that support the VST3 plugin format.
 
+Each package contains both plugin variants and the required license and third-party notice files.
+
 ### Installation
 
 **Linux**
 
-Copy the CLAP plugin into `~/.clap/` or the VST3 bundle into `~/.vst3/`.
+Copy the CLAP plugins into `~/.clap/` or the VST3 bundles into `~/.vst3/`.
 
 For example, when installing from a local build:
 
@@ -45,25 +60,28 @@ For example, when installing from a local build:
 mkdir -p "$HOME/.clap" "$HOME/.vst3"
 
 cp build/PatchNote.clap "$HOME/.clap/"
+cp build/PatchNoteFX.clap "$HOME/.clap/"
+
 cp -a build/vst3/PatchNoteVST3.vst3 "$HOME/.vst3/"
+cp -a build/vst3/PatchNoteFXVST3.vst3 "$HOME/.vst3/"
 ```
 
 **Windows**
 
-Extract the downloaded ZIP package and copy the plugin file or bundle into the corresponding CLAP or VST3 plugin directory scanned by your DAW. Keep the `.vst3` bundle folder intact.
+Extract the downloaded ZIP package and copy the plugin files or bundles into the corresponding CLAP or VST3 plugin directory scanned by your DAW. Keep the `.vst3` bundle folders intact.
 
 After installation, restart your DAW or run a plugin rescan.
 
 ### Using PatchNote
 
-1. Add PatchNote to an instrument track in your DAW.
-2. Open its editor and write your notes.
+1. Add **PatchNote** to an instrument track, or **PatchNote FX** to an audio track.
+2. Open the plugin editor and write your notes.
 3. Resize the editor to suit your workflow.
 4. Save your DAW project to keep your notes.
 
-Each PatchNote instance has its own text, so you can keep separate notes for different tracks.
+Each plugin instance has its own text, so you can keep separate notes for different tracks.
 
-> **Important:** PatchNote is registered as an instrument so it can be added to an instrument track and display its editor. It is a note-taking utility, not a synthesizer. It intentionally produces silence and does not generate audio.
+> **Important:** PatchNote Instrument is registered as an instrument so it can be added to an instrument track and display its editor. It intentionally produces silence and does not generate audio. PatchNote FX is registered as an audio effect and passes incoming audio through unchanged.
 
 ---
 
@@ -127,12 +145,21 @@ The resulting layout should look like this:
     ├── CMakeLists.txt
     ├── LICENSE
     ├── README.md
+    ├── media/
+    │   └── Screenshot.png
     └── src/
-        ├── note_document.h
-        └── plugin.cpp
+        ├── shared/
+        │   ├── note_document.h
+        │   └── patchnote_plugin_impl.h
+        ├── instrument/
+        │   └── plugin.cpp
+        └── fx/
+            └── plugin.cpp
 ```
 
 The Sonore SDK is kept outside the PatchNote repository. It is used as a build dependency and is not copied into this project.
+
+The shared directory contains the common note document, editor, theme, and state-handling implementation. The instrument and FX entry points select the appropriate plugin type and audio-processing behavior.
 
 ### Configure and build on Linux
 
@@ -146,7 +173,7 @@ cmake -S . -B build \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
 cmake --build build \
-    --target PatchNote PatchNoteVST3 \
+    --target PatchNote PatchNoteVST3 PatchNoteFX PatchNoteFXVST3 \
     --parallel
 ```
 
@@ -178,7 +205,7 @@ cmake -S . -B build `
 
 cmake --build build `
     --config Release `
-    --target PatchNote PatchNoteVST3 `
+    --target PatchNote PatchNoteVST3 PatchNoteFX PatchNoteFXVST3 `
     --parallel
 ```
 
@@ -186,11 +213,13 @@ Adjust the SDK path if your checkout is in a different location.
 
 ### Install locally built plugins on Linux
 
-After a successful build, the CLAP plugin and VST3 bundle are produced at:
+After a successful build, the CLAP plugins and VST3 bundles are produced at:
 
 ```text
 build/PatchNote.clap
+build/PatchNoteFX.clap
 build/vst3/PatchNoteVST3.vst3/
+build/vst3/PatchNoteFXVST3.vst3/
 ```
 
 Install them into the per-user plugin directories:
@@ -199,7 +228,10 @@ Install them into the per-user plugin directories:
 mkdir -p "$HOME/.clap" "$HOME/.vst3"
 
 cp build/PatchNote.clap "$HOME/.clap/"
+cp build/PatchNoteFX.clap "$HOME/.clap/"
+
 cp -a build/vst3/PatchNoteVST3.vst3 "$HOME/.vst3/"
+cp -a build/vst3/PatchNoteFXVST3.vst3 "$HOME/.vst3/"
 ```
 
 No `sudo` is required for a per-user installation.
@@ -214,12 +246,19 @@ find build -maxdepth 4 \( -name '*.clap' -o -name '*.vst3' \) -print
 
 ```text
 PatchNote/
-├── CMakeLists.txt       # Build configuration
-├── LICENSE              # MIT License for PatchNote's own code
-├── README.md            # Project documentation
+├── CMakeLists.txt                  # Build configuration
+├── LICENSE                         # MIT License for PatchNote's own code
+├── README.md                       # Project documentation
+├── media/
+│   └── Screenshot.png              # Plugin screenshot
 └── src/
-    ├── note_document.h  # Small text-document model
-    └── plugin.cpp       # Sonore plugin, editor, themes, and state handling
+    ├── shared/
+    │   ├── note_document.h         # Small text-document model
+    │   └── patchnote_plugin_impl.h # Shared editor, themes, and state handling
+    ├── instrument/
+    │   └── plugin.cpp              # Instrument plugin entry point
+    └── fx/
+        └── plugin.cpp              # Audio effect plugin entry point
 ```
 
 ### License

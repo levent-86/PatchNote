@@ -70,10 +70,10 @@ jobs:
             "-DSONORE_SDK_SOURCE=$env:GITHUB_WORKSPACE/_deps/sonore-sdk/sdk" `
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
-      # Build only the two plugin formats. The standalone app is not needed
+      # Build only the plugin formats. The standalone app is not needed
       # for the downloadable DAW plugins and would add extra compile time.
       - name: Build CLAP and VST3
-        run: cmake --build build --config Release --target PatchNote PatchNoteVST3 --parallel
+        run: cmake --build build --config Release --target PatchNote PatchNoteVST3 PatchNoteFX PatchNoteFXVST3 --parallel
 
       - name: Package CLAP and VST3
         shell: bash
@@ -107,27 +107,31 @@ jobs:
                   )
               return matches[0]
 
-          # CLAP is a single module file. The recursive search is safe here:
-          # unlike VST3, the build does not create nested bundle copies of it.
+          # Each CLAP target produces one module file.
           clap_path = find_one("PatchNote.clap")
+          clap_fx_path = find_one("PatchNoteFX.clap")
 
-          # The SDK creates multiple VST3-related intermediate/output paths.
-          # Select the actual distributable bundle in the format's output dir,
-          # not the similarly named build-root module or .bundle staging dir.
+          # Select the distributable VST3 bundles in the format output dir.
           if platform == "windows-x86_64":
-              vst3_path = build_dir / "Release" / "vst3" / "PatchNoteVST3.vst3"
+              vst3_dir = build_dir / "Release" / "vst3"
           else:
-              vst3_path = build_dir / "vst3" / "PatchNoteVST3.vst3"
+              vst3_dir = build_dir / "vst3"
 
-          if not vst3_path.exists():
-              candidates = sorted(
-                  str(p) for p in build_dir.rglob("PatchNoteVST3.vst3")
-              )
-              raise RuntimeError(
-                  f"Expected the VST3 bundle at {vst3_path}, but it was not found.\n"
-                  "VST3 paths produced by this build:\n"
-                  + ("\n".join(candidates) or "(none)")
-              )
+          vst3_paths = (
+              vst3_dir / "PatchNoteVST3.vst3",
+              vst3_dir / "PatchNoteFXVST3.vst3",
+          )
+
+          for vst3_path in vst3_paths:
+              if not vst3_path.exists():
+                  candidates = sorted(
+                      str(p) for p in build_dir.rglob(vst3_path.name)
+                  )
+                  raise RuntimeError(
+                      f"Expected the VST3 bundle at {vst3_path}, but it was not found.\n"
+                      f"VST3 paths produced by this build:\n"
+                      + ("\n".join(candidates) or "(none)")
+                  )
 
           legal_files = {
               Path("LICENSE"): "LICENSE-PatchNote.txt",
@@ -135,6 +139,12 @@ jobs:
               Path("_deps/sonore-sdk/NOTICE"): "NOTICE-Sonore-SDK.txt",
               Path("_deps/sonore-sdk/THIRD_PARTY_NOTICES.md"):
                   "THIRD_PARTY_NOTICES-Sonore-SDK.md",
+              Path("_deps/sonore-sdk/sdk/third_party/clap/LICENSE"):
+                  "LICENSE-CLAP-MIT.txt",
+              Path("_deps/sonore-sdk/sdk/third_party/vst3/LICENSE.txt"):
+                  "LICENSE-VST3-C-API.txt",
+              Path("_deps/sonore-sdk/scripts/unicode/ms-use/COPYING"):
+                  "LICENSE-Microsoft-Indic-Shaping.txt",
           }
 
           missing = [str(p) for p in legal_files if not p.is_file()]
@@ -157,23 +167,25 @@ jobs:
                       )
 
           packages = (
-              ("CLAP", clap_path),
-              ("VST3", vst3_path),
+              ("CLAP", (clap_path, clap_fx_path)),
+              ("VST3", vst3_paths),
           )
 
-          for format_name, plugin_path in packages:
+          for format_name, plugin_paths in packages:
               zip_path = output_dir / (
                   f"PatchNote-{version}-{platform}-{format_name}.zip"
               )
               with zipfile.ZipFile(
                   zip_path, "w", compression=zipfile.ZIP_DEFLATED
               ) as archive:
-                  write_plugin(archive, plugin_path)
+                  for plugin_path in plugin_paths:
+                      write_plugin(archive, plugin_path)
                   for source, archive_name in legal_files.items():
                       archive.write(source, archive_name)
 
               print(f"Packaged: {zip_path}")
-              print(f"  plugin source: {plugin_path}")
+              for plugin_path in plugin_paths:
+                  print(f"  plugin source: {plugin_path}")
 
           print("\nCreated packages:")
           for package in sorted(output_dir.glob("*.zip")):

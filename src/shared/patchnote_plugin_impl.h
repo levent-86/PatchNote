@@ -1,4 +1,6 @@
-// PatchNote -- a note-taking instrument for DAWs.
+// PatchNote -- a note-taking plugin for DAWs.
+
+#pragma once
 
 #define SONORE_NUM_PARAMS 0
 
@@ -72,12 +74,25 @@ struct SonoreDsp {
 
   void prepare(const sonore::ProcessSpec&) {}
 
+#if PATCHNOTE_FX
+
+  // Audio effect: pass the incoming audio through unchanged.
+  void process(
+      sonore::AudioBlock<float>&,
+      const float*) {
+  }
+
+#else
+
+  // Instrument: intentionally produces silence.
   void process(
       sonore::AudioBlock<float>& io,
       const float*,
       sonore::MidiBuffer&) {
     io.clear();
   }
+
+#endif
 
   std::unique_ptr<gfx::AudioProcessorEditor>
   createEditor(const gfx::EditorHost& host);
@@ -142,7 +157,7 @@ public:
 
     // Keep the document updated while typing.
     textArea_.onTextChange = [this](const std::string& text) {
-        dsp_.setNoteText(text);
+      dsp_.setNoteText(text);
     };
 
     // Theme toggle.
@@ -205,14 +220,24 @@ SonoreDsp::createEditor(const gfx::EditorHost&) {
   return std::make_unique<PatchNoteEditor>(*this);
 }
 
+// Separate identity and plugin type for Instrument and FX.
 static const sonore::PluginDescriptor kDesc = {
+#if PATCHNOTE_FX
+    "com.mlf.patchnote.fx",
+    "PatchNote FX",
+#else
     "com.mlf.patchnote",
     "PatchNote",
+#endif
     "M.L.F.",
-    "0.1.0",
+    "0.2.0",
     "A track-level note-taking utility for DAWs.",
     "",
+#if PATCHNOTE_FX
+    false,
+#else
     true,
+#endif
     nullptr, 0,
     nullptr, 0,
     "utility",

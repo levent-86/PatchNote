@@ -11,7 +11,7 @@ get_property(_multiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(NOT _multiConfig AND NOT DEFINED CMAKE_BUILD_TYPE AND NOT DEFINED ENV{CMAKE_BUILD_TYPE})
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel")
 endif()
-project(PatchNote VERSION 0.1.0 LANGUAGES CXX)
+project(PatchNote VERSION 0.2.0 LANGUAGES CXX)
 
 # The Sonore SDK, from a source checkout (its sdk/ folder) or installed (its
 # prefix in CMAKE_PREFIX_PATH). Empty means installed.
@@ -32,8 +32,8 @@ endif()
 # self-check that needs neither: `PatchNoteApp --verify`. On iOS it is an
 # iPhone and iPad app, on Android an APK (configure with the NDK's toolchain);
 # NAME, BUNDLE_ID and VERSION are its identity there.
-sonore_add_standalone(PatchNoteApp SOURCES src/plugin.cpp
-  NAME "PatchNote"  BUNDLE_ID com.mlf.patchnote  VERSION ${PROJECT_VERSION})
+sonore_add_standalone(PatchNoteApp SOURCES src/instrument/plugin.cpp
+  NAME "PatchNote" BUNDLE_ID com.mlf.patchnote VERSION ${PROJECT_VERSION})
 
 # Every format from one compile of the source. The AU is built on macOS only.
 # Its codes are how macOS registers it: SUBTYPE and MANUFACTURER must be
@@ -44,7 +44,12 @@ sonore_add_standalone(PatchNoteApp SOURCES src/plugin.cpp
 # gives to registered developers: configure with
 # -DSONORE_AAX_SDK_ROOT=<the unpacked SDK> to get it. On a phone only what a
 # phone runs is built: the AUv3 on iOS, the app alone on Android.
-sonore_add_plugin(PatchNote SOURCES src/plugin.cpp
+sonore_add_plugin(PatchNote SOURCES src/instrument/plugin.cpp
   CLAP PatchNote
   VST3 PatchNoteVST3
+  VERSION ${PROJECT_VERSION})
+
+sonore_add_plugin(PatchNoteFX SOURCES src/fx/plugin.cpp
+  CLAP PatchNoteFX
+  VST3 PatchNoteFXVST3
   VERSION ${PROJECT_VERSION})
